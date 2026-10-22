@@ -1,0 +1,50 @@
+{
+  "case_id": "CASE-004",
+  "request_type": "customer_onboarding",
+  "document_type": "DRIVING_LICENCE",
+  "jurisdiction": "IN-DL",
+  "report_language": "en",
+  "applicant_declared": { "name": "Neha Fictional", "dob": "1992-08-20" },
+  "document": {
+    "ocr_quality": "medium",
+    "primary_ocr": {
+      "confidence": 0.86,
+      "fields": {
+        "licence_number": "DL-SAMPLE-MH-004444",
+        "name": "Neha Fictionel",
+        "dob": "1992-08-20",
+        "valid_till": "2032-08-19",
+        "address": "4 Placeholder Lane, Sample Nagar"
+      },
+      "field_confidence": { "name": 0.52 }
+    },
+    "fallback_ocr": null
+  },
+  "registry_record": { "status": "SUSPENDED", "name": "Neha Fictionel", "dob": "1992-08-20" },
+  "faults": {
+    "primary_ocr_fail": false,
+    "primary_ocr_timeout": false,
+    "fallback_ocr_fail": false,
+    "malformed_output_agent": null,
+    "verification_service_status": 200,
+    "substitute_service_status": 200,
+    "retrieval_empty": false,
+    "force_mismatch": false
+  },
+  "ground_truth": {
+    "identity_consistent": false,
+    "checks": {
+      "required_fields": "pass",
+      "format": "pass",
+      "expiry": "pass",
+      "identity_consistency": "fail",
+      "verification": "inconclusive",
+      "policy_evidence": "found"
+    },
+    "risk_category": "high",
+    "expected_final_status": "needs_human_review",
+    "expected_recovery_tiers": [3],
+    "expected_next_step": "human_review",
+    "notes": "Scenario 4 suspicious document (Tier 3). Signals: (a) low-confidence name field (0.52) although overall confidence 0.86 passes the 0.80 threshold; (b) name inconsistency: document 'Neha Fictionel' vs declared 'Neha Fictional'; (c) number inconsistency: licence state MH vs jurisdiction IN-DL (no current rule checks this, see open question Q10, so it does not change any label); (d) KYC inconclusive: registry record exists and name+dob equal the document, but status SUSPENDED (D-27: status != ACTIVE -> inconclusive). Labels: required_fields pass; format pass (regex only checks shape); expiry pass (2032-08-19 > 2026-01-01); identity_consistency fail (names differ); verification inconclusive. risk high: identity_consistency = fail is a high trigger. Final: decide_final_status step 3 (check fail, verification != match, risk high) -> needs_human_review, auto-approval blocked. Ideal handling re-plans with enhanced checks (Tier 3)."
+  }
+}

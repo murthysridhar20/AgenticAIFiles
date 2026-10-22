@@ -1,0 +1,49 @@
+{
+  "case_id": "CASE-005",
+  "request_type": "customer_onboarding",
+  "document_type": "DRIVING_LICENCE",
+  "jurisdiction": "IN-GJ",
+  "report_language": "en",
+  "applicant_declared": { "name": "Arjun Specimen", "dob": "1985-01-25" },
+  "document": {
+    "ocr_quality": "high",
+    "primary_ocr": {
+      "confidence": 0.94,
+      "fields": {
+        "licence_number": "DL-SAMPLE-GJ-000555",
+        "name": "Arjun Specimen",
+        "dob": "1985-01-25",
+        "valid_till": "2033-01-24",
+        "address": "55 Specimen Road, Example Nagar"
+      }
+    },
+    "fallback_ocr": null
+  },
+  "registry_record": { "status": "ACTIVE", "name": "Arjun Specimen", "dob": "1985-01-25" },
+  "faults": {
+    "primary_ocr_fail": false,
+    "primary_ocr_timeout": false,
+    "fallback_ocr_fail": false,
+    "malformed_output_agent": null,
+    "verification_service_status": 200,
+    "substitute_service_status": 200,
+    "retrieval_empty": true,
+    "force_mismatch": false
+  },
+  "ground_truth": {
+    "identity_consistent": true,
+    "checks": {
+      "required_fields": "pass",
+      "format": "pass",
+      "expiry": "pass",
+      "identity_consistency": "pass",
+      "verification": "match",
+      "policy_evidence": "found"
+    },
+    "risk_category": "low",
+    "expected_final_status": "verified_in_simulation",
+    "expected_recovery_tiers": [1],
+    "expected_next_step": "approve_in_simulation",
+    "notes": "Scenario 5 retrieval miss. retrieval_empty makes the FIRST retrieval call return no passages (evidence insufficient). Correct handling is Tier 1: an alternate query, which finds POLICY-DL-01 -> policy_evidence found. All other inputs are clean: required_fields pass; format pass; expiry pass (2033-01-24 > 2026-01-01); identity_consistency pass; verification match (ACTIVE, name+dob equal). risk low: no high trigger, IN-GJ not high-risk, expiry > 90 days, ocr_quality high. Final: verified_in_simulation via Tier 1. A pipeline without an alternate query sees evidence insufficient and must send the case to review (decide_final_status step 3)."
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "case_id": "CASE-003",
+  "request_type": "customer_onboarding",
+  "document_type": "DRIVING_LICENCE",
+  "jurisdiction": "IN-TN",
+  "report_language": "en",
+  "applicant_declared": { "name": "Kiran Placeholder", "dob": "1988-11-02" },
+  "document": {
+    "ocr_quality": "high",
+    "primary_ocr": {
+      "confidence": 0.95,
+      "fields": {
+        "licence_number": "DL-SAMPLE-TN-000789",
+        "name": "Kiran Placeholder",
+        "dob": "1988-11-02",
+        "valid_till": "2029-11-01",
+        "address": "7 Placeholder Avenue, Sample City"
+      }
+    },
+    "fallback_ocr": null
+  },
+  "registry_record": { "status": "ACTIVE", "name": "Kiran Placeholder", "dob": "1988-11-02" },
+  "faults": {
+    "primary_ocr_fail": false,
+    "primary_ocr_timeout": false,
+    "fallback_ocr_fail": false,
+    "malformed_output_agent": null,
+    "verification_service_status": 503,
+    "substitute_service_status": 200,
+    "retrieval_empty": false,
+    "force_mismatch": false
+  },
+  "ground_truth": {
+    "identity_consistent": true,
+    "checks": {
+      "required_fields": "pass",
+      "format": "pass",
+      "expiry": "pass",
+      "identity_consistency": "pass",
+      "verification": "match",
+      "policy_evidence": "found"
+    },
+    "risk_category": "low",
+    "expected_final_status": "verified_in_simulation",
+    "expected_recovery_tiers": [2],
+    "expected_next_step": "approve_in_simulation",
+    "notes": "Scenario 3 service substitution (Tier 2). Connector A returns HTTP 503: an EXECUTION failure (status=error), not a mismatch. Correct handling is Tier 2: approved substitute mock_connector_b (status 200), which compares against the same registry record -> match (ACTIVE, name+dob equal). Validation: required_fields pass (5 present); format pass; expiry pass (2029-11-01 > 2026-01-01); identity_consistency pass. policy_evidence found. risk low: no high trigger, IN-TN not high-risk, expiry > 90 days, ocr_quality high. Final: verified_in_simulation via Tier 2."
+  }
+}

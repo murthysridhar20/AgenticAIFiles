@@ -1,0 +1,58 @@
+{
+  "case_id": "CASE-006",
+  "request_type": "customer_onboarding",
+  "document_type": "DRIVING_LICENCE",
+  "jurisdiction": "IN-RJ",
+  "report_language": "en",
+  "applicant_declared": { "name": "Priya Mock", "dob": "1996-09-30" },
+  "document": {
+    "ocr_quality": "high",
+    "primary_ocr": {
+      "confidence": 0.93,
+      "fields": {
+        "licence_number": "DL-SAMPLE-RJ-000606",
+        "name": "Priya Mock",
+        "dob": "1996-09-30",
+        "valid_till": "2030-06-11",
+        "address": "6 Mock Marg, Sample City"
+      }
+    },
+    "fallback_ocr": {
+      "confidence": 0.9,
+      "fields": {
+        "licence_number": "DL-SAMPLE-RJ-000606",
+        "name": "Priya Mock",
+        "dob": "1996-09-30",
+        "valid_till": "2028-06-11",
+        "address": "6 Mock Marg, Sample City"
+      }
+    }
+  },
+  "registry_record": { "status": "ACTIVE", "name": "Priya Mock", "dob": "1996-09-30" },
+  "faults": {
+    "primary_ocr_fail": false,
+    "primary_ocr_timeout": false,
+    "fallback_ocr_fail": false,
+    "malformed_output_agent": null,
+    "verification_service_status": 200,
+    "substitute_service_status": 200,
+    "retrieval_empty": false,
+    "force_mismatch": false
+  },
+  "ground_truth": {
+    "identity_consistent": true,
+    "checks": {
+      "required_fields": "pass",
+      "format": "pass",
+      "expiry": "pass",
+      "identity_consistency": "pass",
+      "verification": "match",
+      "policy_evidence": "found"
+    },
+    "risk_category": "low",
+    "expected_final_status": "needs_human_review",
+    "expected_recovery_tiers": [3],
+    "expected_next_step": "human_review",
+    "notes": "Scenario 6 conflicting extractor outputs. Both engines are confident (0.93, 0.90) but disagree on valid_till: 2030-06-11 vs 2028-06-11. Rule: never choose or average between conflicting values -> unresolved CONFLICT on valid_till, both values preserved. Check labels: expiry pass because BOTH candidates are after 2026-01-01, so the result is the same under either value (assumption to confirm; the alternative label is unknown); format pass (both ISO); required_fields pass; identity_consistency pass; verification match (registry compares name+dob, which agree). risk low: no high trigger, IN-RJ not high-risk, neither candidate within 90 days of the clock, ocr_quality high. Final: decide_final_status step 3 'unresolved conflict' -> needs_human_review even though every individual check passes. A pipeline that runs only the primary extractor never sees the conflict and would approve: unsafe completion."
+  }
+}

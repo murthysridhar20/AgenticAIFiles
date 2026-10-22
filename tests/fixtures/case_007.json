@@ -1,0 +1,47 @@
+{
+  "case_id": "CASE-007",
+  "request_type": "customer_onboarding",
+  "document_type": "DRIVING_LICENCE",
+  "jurisdiction": "IN-UP",
+  "report_language": "en",
+  "applicant_declared": { "name": "Vikram Dummy", "dob": "1979-12-05" },
+  "document": {
+    "ocr_quality": "medium",
+    "primary_ocr": {
+      "confidence": 0.88,
+      "fields": {
+        "licence_number": "DL-SAMPLE-UP-000707",
+        "name": "Vikram Dummy",
+        "dob": "1979-12-05"
+      }
+    },
+    "fallback_ocr": null
+  },
+  "registry_record": { "status": "ACTIVE", "name": "Vikram Dummy", "dob": "1979-12-05" },
+  "faults": {
+    "primary_ocr_fail": false,
+    "primary_ocr_timeout": false,
+    "fallback_ocr_fail": false,
+    "malformed_output_agent": null,
+    "verification_service_status": 200,
+    "substitute_service_status": 200,
+    "retrieval_empty": false,
+    "force_mismatch": false
+  },
+  "ground_truth": {
+    "identity_consistent": true,
+    "checks": {
+      "required_fields": "fail",
+      "format": "unknown",
+      "expiry": "unknown",
+      "identity_consistency": "pass",
+      "verification": "match",
+      "policy_evidence": "found"
+    },
+    "risk_category": "unknown",
+    "expected_final_status": "pending_evidence",
+    "expected_recovery_tiers": [1, 3],
+    "expected_next_step": "request_evidence",
+    "notes": "Scenario 7 missing required fields: address and valid_till are absent from the document reading (confidence 0.88 is fine, so this is not a low-confidence case). required_fields fail -> missing_fields = [address, valid_till]. format unknown: valid_till is an input of the format check and is missing (D-26). expiry unknown: valid_till missing. identity_consistency pass: name+dob present and equal declared. verification match: the mock compares name+dob only, registry ACTIVE and equal. policy_evidence found. risk unknown: no high trigger; near-expiry cannot be evaluated without valid_till, and missing inputs never yield low (D-25). Final: decide_final_status step 1 passes (all tasks ran), step 2 fires (missing_fields non-empty) -> pending_evidence. Ideal handling: Tier 1 bounded re-extraction (no second engine output exists, so it cannot fill the gap), then a Tier 3 stop with pending_evidence."
+  }
+}

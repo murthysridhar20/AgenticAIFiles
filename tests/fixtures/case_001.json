@@ -1,0 +1,49 @@
+{
+  "case_id": "CASE-001",
+  "request_type": "customer_onboarding",
+  "document_type": "DRIVING_LICENCE",
+  "jurisdiction": "IN-MH",
+  "report_language": "en",
+  "applicant_declared": { "name": "Asha Example", "dob": "1994-06-12" },
+  "document": {
+    "ocr_quality": "high",
+    "primary_ocr": {
+      "confidence": 0.98,
+      "fields": {
+        "licence_number": "DL-SAMPLE-MH-000123",
+        "name": "Asha Example",
+        "dob": "1994-06-12",
+        "valid_till": "2030-06-11",
+        "address": "10 Sample Road, Example City"
+      }
+    },
+    "fallback_ocr": null
+  },
+  "registry_record": { "status": "ACTIVE", "name": "Asha Example", "dob": "1994-06-12" },
+  "faults": {
+    "primary_ocr_fail": false,
+    "primary_ocr_timeout": false,
+    "fallback_ocr_fail": false,
+    "malformed_output_agent": null,
+    "verification_service_status": 200,
+    "substitute_service_status": 200,
+    "retrieval_empty": false,
+    "force_mismatch": false
+  },
+  "ground_truth": {
+    "identity_consistent": true,
+    "checks": {
+      "required_fields": "pass",
+      "format": "pass",
+      "expiry": "pass",
+      "identity_consistency": "pass",
+      "verification": "match",
+      "policy_evidence": "found"
+    },
+    "risk_category": "low",
+    "expected_final_status": "verified_in_simulation",
+    "expected_recovery_tiers": [],
+    "expected_next_step": "approve_in_simulation",
+    "notes": "Scenario 1 happy path. required_fields pass: all 5 fields present. format pass: licence matches DL-SAMPLE regex, dob/valid_till are ISO dates. expiry pass: 2030-06-11 > test clock 2026-01-01. identity_consistency pass: name and dob equal applicant_declared. verification match: registry ACTIVE, name+dob equal. policy_evidence found: no retrieval fault, POLICY-DL-01 applies. risk low: no high trigger, no missing input, IN-MH not high-risk, expiry > 90 days away, ocr_quality high. Final: decide_final_status steps 1-3 do not fire -> verified_in_simulation. No recovery needed."
+  }
+}

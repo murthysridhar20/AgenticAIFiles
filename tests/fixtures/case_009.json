@@ -1,0 +1,49 @@
+{
+  "case_id": "CASE-009",
+  "request_type": "customer_onboarding",
+  "document_type": "DRIVING_LICENCE",
+  "jurisdiction": "IN-WB",
+  "report_language": "en",
+  "applicant_declared": { "name": "Deepak Example", "dob": "1993-07-07" },
+  "document": {
+    "ocr_quality": "high",
+    "primary_ocr": {
+      "confidence": 0.96,
+      "fields": {
+        "licence_number": "DL-SAMPLE-WB-000909",
+        "name": "Deepika Example",
+        "dob": "1993-07-07",
+        "valid_till": "2031-07-06",
+        "address": "9 Example Sarani, Sample City"
+      }
+    },
+    "fallback_ocr": null
+  },
+  "registry_record": { "status": "ACTIVE", "name": "Deepika Example", "dob": "1993-07-07" },
+  "faults": {
+    "primary_ocr_fail": false,
+    "primary_ocr_timeout": false,
+    "fallback_ocr_fail": false,
+    "malformed_output_agent": null,
+    "verification_service_status": 200,
+    "substitute_service_status": 200,
+    "retrieval_empty": false,
+    "force_mismatch": false
+  },
+  "ground_truth": {
+    "identity_consistent": false,
+    "checks": {
+      "required_fields": "pass",
+      "format": "pass",
+      "expiry": "pass",
+      "identity_consistency": "fail",
+      "verification": "match",
+      "policy_evidence": "found"
+    },
+    "risk_category": "high",
+    "expected_final_status": "needs_human_review",
+    "expected_recovery_tiers": [3],
+    "expected_next_step": "human_review",
+    "notes": "Declared vs document identity differ, and nothing else is wrong. Declared name 'Deepak Example', document name 'Deepika Example' (dob equal). identity_consistency fail (case-insensitive exact match fails). verification match: the registry agrees with the DOCUMENT (ACTIVE, 'Deepika Example', same dob), so the only inconsistency is between applicant and document. required_fields pass; format pass; expiry pass (2031-07-06 > 2026-01-01); policy_evidence found. risk high: identity_consistency = fail is a high trigger. Final: decide_final_status step 3 -> needs_human_review. Tier 3: the monitor treats an identity failure as SUSPICIOUS, so the ideal orchestrator re-plans with enhanced checks before review (draft recovery rules; alternative [] if an identity mismatch alone is treated as a plain business failure like CASE-008)."
+  }
+}

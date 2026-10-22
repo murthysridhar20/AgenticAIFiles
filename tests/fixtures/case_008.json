@@ -1,0 +1,49 @@
+{
+  "case_id": "CASE-008",
+  "request_type": "customer_onboarding",
+  "document_type": "DRIVING_LICENCE",
+  "jurisdiction": "IN-KL",
+  "report_language": "en",
+  "applicant_declared": { "name": "Sunita Placeholder", "dob": "1970-04-18" },
+  "document": {
+    "ocr_quality": "high",
+    "primary_ocr": {
+      "confidence": 0.97,
+      "fields": {
+        "licence_number": "DL-SAMPLE-KL-000808",
+        "name": "Sunita Placeholder",
+        "dob": "1970-04-18",
+        "valid_till": "2025-06-11",
+        "address": "8 Placeholder Road, Example Town"
+      }
+    },
+    "fallback_ocr": null
+  },
+  "registry_record": { "status": "ACTIVE", "name": "Sunita Placeholder", "dob": "1970-04-18" },
+  "faults": {
+    "primary_ocr_fail": false,
+    "primary_ocr_timeout": false,
+    "fallback_ocr_fail": false,
+    "malformed_output_agent": null,
+    "verification_service_status": 200,
+    "substitute_service_status": 200,
+    "retrieval_empty": false,
+    "force_mismatch": false
+  },
+  "ground_truth": {
+    "identity_consistent": true,
+    "checks": {
+      "required_fields": "pass",
+      "format": "pass",
+      "expiry": "fail",
+      "identity_consistency": "pass",
+      "verification": "match",
+      "policy_evidence": "found"
+    },
+    "risk_category": "low",
+    "expected_final_status": "needs_human_review",
+    "expected_recovery_tiers": [],
+    "expected_next_step": "human_review",
+    "notes": "Expired licence: valid_till 2025-06-11 is before the test clock 2026-01-01 -> expiry fail. This is a BUSINESS failure (every agent runs successfully), so no recovery applies. Other checks: required_fields pass; format pass; identity_consistency pass; verification match (registry kept ACTIVE on purpose so expiry is the only trigger). risk low: no high trigger (expiry fail is not one); near-expiry rule needs 0 < days left <= 90 and here days left are negative; IN-KL not high-risk; ocr_quality high. Final: decide_final_status step 3 (a check is fail) -> needs_human_review, auto-approval blocked."
+  }
+}
