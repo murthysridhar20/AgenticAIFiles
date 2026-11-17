@@ -2,10 +2,12 @@
 
     python -m orchestrai.cli run --pipeline sequential --case tests/fixtures/case_001.json
     python -m orchestrai.cli run-all --pipeline sequential
+    python -m orchestrai.cli run-image --case B1-011      # Baseline 1: Docling OCR -> validation
 
 ``run`` prints the FinalResult JSON. Both commands write ``<out>/<pipeline>/<CASE>.json`` and
 ``<out>/<pipeline>/<CASE>.audit.jsonl``. The fixture's ground truth is used only to print the
 expected status next to the result; the pipeline itself only ever sees the CaseView.
+``run-image`` does the same for one synthetic image from the Baseline 1 manifest.
 """
 
 import argparse
@@ -16,10 +18,11 @@ from pathlib import Path
 
 from orchestrai.pipelines import PIPELINES, get_pipeline
 from orchestrai.schemas import CaseInput, FinalResult
-from orchestrai.storage import load_case, save_result
+from orchestrai.storage import load_case, load_document_cases, save_result
 
 DEFAULT_FIXTURES = Path("tests/fixtures")
 DEFAULT_OUT = Path("results/runs")
+DEFAULT_MANIFEST = Path("data/synthetic/baseline1/manifest.jsonl")
 
 
 def _run_one(pipeline_name: str, case_path: Path, out_dir: Path, run_idx: int
@@ -58,6 +61,23 @@ def cmd_run_all(args: argparse.Namespace) -> int:
     return 1 if crashed else 0
 
 
+def cmd_run_image(args: argparse.Namespace) -> int:
+    """Run Baseline 1 (OCR -> validation) on one image and print its result as JSON."""
+    from orchestrai.pipelines.sequential import SequentialBaseline1Pipeline
+
+    cases = {c.case_id: c for c in load_document_cases(args.manifest)}
+    if args.case not in cases:
+        print(f"unknown case {args.case!r} in {args.manifest}", file=sys.stderr)
+        return 2
+    case = cases[args.case]
+    result = SequentialBaseline1Pipeline(image_root=args.manifest.parent).run(case.to_view())
+    save_result(result, args.out)
+    print(json.dumps(result.model_dump(mode="json"), indent=2, ensure_ascii=True))
+    print(f"expected (from the manifest, not seen by the pipeline): "
+          f"{case.ground_truth.expected_final_status}", file=sys.stderr)
+    return 1 if result.crashed else 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     """The argument parser for both subcommands."""
     parser = argparse.ArgumentParser(prog="python -m orchestrai.cli",
@@ -78,6 +98,12 @@ def build_parser() -> argparse.ArgumentParser:
     common(run_all)
     run_all.add_argument("--fixtures", type=Path, default=DEFAULT_FIXTURES)
     run_all.set_defaults(func=cmd_run_all)
+
+    run_image = sub.add_parser("run-image", help="Baseline 1: OCR -> validation on one image")
+    run_image.add_argument("--case", required=True, help="case id from the manifest, e.g. B1-011")
+    run_image.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
+    run_image.add_argument("--out", type=Path, default=Path("results/baseline1/runs"))
+    run_image.set_defaults(func=cmd_run_image)
     return parser
 
 

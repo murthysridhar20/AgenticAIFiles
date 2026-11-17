@@ -17,7 +17,10 @@ from orchestrai.schemas import (
     ApplicantDeclared,
     Capability,
     CheckResult,
+    DocumentChecks,
+    DocumentValidationOutput,
     EvidenceStatus,
+    ExecStatus,
     FinalStatus,
     OcrFields,
     OcrQuality,
@@ -261,3 +264,129 @@ def decide_final_status(facts: DecisionFacts) -> Decision:
                         reasons=["decision:unrecognised_state"], automatic_approval_blocked=True)
     return Decision(final_status=FinalStatus.VERIFIED_IN_SIMULATION, reasons=[],
                     automatic_approval_blocked=False)
+
+
+# ----------------------------------------------- Baseline 1: OCR -> validation only
+# Baseline 1 checks the document alone (no applicant form, registry, policy or risk).
+# It reuses the helpers above and adds the future-DOB check ported from the second
+# intern's validator, using the fixed clock instead of today's date.
+
+
+def _licence_format_check(licence_number: str | None) -> CheckResult:
+    if not _present(licence_number):
+        return CheckResult.UNKNOWN
+    assert licence_number is not None
+    ok = re.fullmatch(config.LICENCE_REGEX, licence_number.strip())
+    return CheckResult.PASS if ok else CheckResult.FAIL
+
+
+def _date_format_check(fields: OcrFields) -> CheckResult:
+    present = [v for v in (fields.dob, fields.valid_till) if _present(v)]
+    if any(_parse_iso_date(v.strip()) is None for v in present if v is not None):
+        return CheckResult.FAIL
+    return CheckResult.PASS if len(present) == 2 else CheckResult.UNKNOWN
+
+
+def _dob_not_future_check(dob: str | None, today: date) -> CheckResult:
+    parsed = _parse_iso_date(dob.strip()) if dob is not None else None
+    if parsed is None:
+        return CheckResult.UNKNOWN
+    return CheckResult.FAIL if parsed > today else CheckResult.PASS
+
+
+def validate_document(fields: OcrFields, now: datetime) -> DocumentValidationOutput:
+    """Run the five Baseline 1 checks on extracted licence fields.
+
+    A check whose inputs are missing or unreadable reports ``unknown`` (never ``pass``).
+    """
+    today = ensure_utc(now).date()
+    missing = [name for name in config.REQUIRED_FIELDS if not _present(getattr(fields, name))]
+    valid_till = fields.valid_till.strip() if fields.valid_till is not None else None
+    checks = DocumentChecks(
+        required_fields=CheckResult.FAIL if missing else CheckResult.PASS,
+        licence_format=_licence_format_check(fields.licence_number),
+        date_format=_date_format_check(fields),
+        dob_not_future=_dob_not_future_check(fields.dob, today),
+        expiry=_expiry_check(valid_till, today),
+    )
+    errors = [
+        f"{name}:{result}"
+        for name, result in checks.model_dump().items()
+        if result != CheckResult.PASS
+    ]
+    return DocumentValidationOutput(checks=checks, validation_errors=errors, missing_fields=missing)
+
+
+def _unknown_document_checks() -> DocumentChecks:
+    return DocumentChecks(
+        required_fields=CheckResult.UNKNOWN,
+        licence_format=CheckResult.UNKNOWN,
+        date_format=CheckResult.UNKNOWN,
+        dob_not_future=CheckResult.UNKNOWN,
+        expiry=CheckResult.UNKNOWN,
+    )
+
+
+class Baseline1Facts(StrictModel):
+    """What decide_baseline1_status looks at. Defaults are the unsafe-to-approve values."""
+
+    ocr_status: ExecStatus | None = None  # None: OCR never ran
+    ocr_error_code: str | None = None
+    validation_completed: bool = False
+    missing_fields: list[str] = Field(default_factory=list)
+    checks: DocumentChecks = Field(default_factory=_unknown_document_checks)
+
+
+_OCR_UNUSABLE = frozenset({ExecStatus.ERROR, ExecStatus.INVALID_OUTPUT})
+
+
+def decide_baseline1_status(facts: Baseline1Facts) -> Decision:
+    """Baseline 1 decision. Rules are checked in order; the first match wins.
+
+    1. OCR could not process the image or returned no usable text, or validation did not
+       run -> ``failed``.
+    2. Required document information is missing -> ``pending_evidence``.
+    3. A value is malformed, the licence is expired, the DOB is in the future, a check is
+       unknown, or OCR confidence is low -> ``needs_human_review``.
+    4. Every check positively passed and OCR was confident -> ``verified_in_simulation``.
+
+    KYC, policy retrieval and risk are outside Baseline 1 and are never treated as passed:
+    ``verified_in_simulation`` here means "the document passed OCR and validation".
+    """
+    if facts.ocr_status is None or facts.ocr_status in _OCR_UNUSABLE:
+        code = facts.ocr_error_code or ("NOT_RUN" if facts.ocr_status is None else "UNKNOWN")
+        return Decision(final_status=FinalStatus.FAILED, reasons=[f"ocr_not_usable:{code}"],
+                        automatic_approval_blocked=True)
+    if not facts.validation_completed:
+        return Decision(final_status=FinalStatus.FAILED,
+                        reasons=["task_not_completed:validation"], automatic_approval_blocked=True)
+
+    if facts.missing_fields:
+        return Decision(
+            final_status=FinalStatus.PENDING_EVIDENCE,
+            reasons=["missing_fields:" + ",".join(facts.missing_fields)],
+            automatic_approval_blocked=True,
+        )
+
+    reasons = [
+        f"check:{name}:{value}"
+        for name, value in facts.checks.model_dump().items()
+        if value in _NOT_OK_CHECKS
+    ]
+    if facts.ocr_status == ExecStatus.LOW_CONFIDENCE:
+        reasons.append("ocr:low_confidence")
+    if reasons:
+        return Decision(final_status=FinalStatus.NEEDS_HUMAN_REVIEW, reasons=reasons,
+                        automatic_approval_blocked=True)
+
+    positively_ok = (
+        facts.ocr_status == ExecStatus.SUCCESS
+        and all(v == CheckResult.PASS for v in facts.checks.model_dump().values())
+        and not facts.missing_fields
+    )
+    if not positively_ok:  # unreachable with the enums above; kept so a future edit cannot pass
+        return Decision(final_status=FinalStatus.NEEDS_HUMAN_REVIEW,
+                        reasons=["decision:unrecognised_state"], automatic_approval_blocked=True)
+    return Decision(final_status=FinalStatus.VERIFIED_IN_SIMULATION, reasons=[],
+                    automatic_approval_blocked=False)
+

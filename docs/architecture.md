@@ -294,3 +294,33 @@ Sequential (predicted): `pending_evidence`, reached without a re-extraction atte
 | CASE-008 | Expired licence (`valid_till` 2025-06-11) | No recovery. This is a business failure, not an execution failure | `needs_human_review` | `needs_human_review` |
 | CASE-009 | Declared name differs from document name | Tier 3: identity fail is suspicious → enhanced checks, then review | `needs_human_review` | `needs_human_review` |
 | CASE-010 | Primary + fallback OCR fail, connectors A + B return 503 | Tier 1 (fallback OCR fails) → Tier 3 safe stop with reason. KYC never runs, so Tier 2 is not reached (Q13) | `failed` | `failed` (at Extract) |
+
+---
+
+## 5. Baseline 1: OCR → validation on synthetic images
+
+The version under review. It runs two agents on a synthetic licence image and stops. KYC, policy retrieval and
+risk are **not run** and are listed as out of scope on every result.
+
+```mermaid
+flowchart LR
+    M["manifest.jsonl<br/>(DocumentCase)"] --> V["DocumentCaseView<br/>(image reference only)"]
+    M -.->|labels, for scoring only| S["baseline1_eval<br/>report + CSV"]
+    V --> O["ocr_docling<br/>Docling OCR + field parser"]
+    O -->|"error / no usable text"| F(["failed"])
+    O -->|"success or low_confidence"| VAL["validation_document<br/>required, licence format, date format,<br/>DOB not in future, expiry"]
+    VAL --> D{"rules.decide_baseline1_status"}
+    D -->|field missing| PE(["pending_evidence"])
+    D -->|"malformed, expired, future DOB,<br/>unknown check or low confidence"| HR(["needs_human_review"])
+    D -->|all checks pass, OCR confident| VS(["verified_in_simulation"])
+    F --> R["Baseline1Result + audit JSONL"]
+    PE --> R
+    HR --> R
+    VS --> R
+    R --> S
+```
+
+| Step | Agent | Reads | Writes |
+|---|---|---|---|
+| extract | `ocr_docling` | `image_path` (task input) | `ocr_fields`, `ocr_confidence`, `ocr_engine = docling` |
+| validate | `validation_document` | `ocr_fields` (context) | `checks` (5 document checks), `validation_errors`, `missing_fields` |

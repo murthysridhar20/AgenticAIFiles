@@ -12,8 +12,9 @@ dist/
 venv/
 .env
 
-# Generated run outputs
+# Generated run outputs (reports and CSVs are kept; per-run files are regenerated)
 results/runs/
+results/baseline1/runs/
 
 # Editors / OS
 .vscode/

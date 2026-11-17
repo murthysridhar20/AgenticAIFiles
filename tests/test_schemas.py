@@ -22,6 +22,7 @@ from orchestrai.schemas import (
     AuditEvent,
     CaseInput,
     CaseView,
+    DocumentCase,
     FinalResult,
     Task,
 )
@@ -36,6 +37,7 @@ EXAMPLE_MODELS: dict[str, type[BaseModel] | None] = {
     "## 5. AgentState": AgentState,
     "## 6. AuditEvent": AuditEvent,
     "## 7. FinalResult": FinalResult,
+    "### 11.3 Example manifest line": DocumentCase,
 }
 
 

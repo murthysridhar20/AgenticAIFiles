@@ -18,6 +18,12 @@ dev = [
     "pytest",
     "ruff",
 ]
+# Baseline 1: real OCR on the synthetic licence images (Docling, which uses RapidOCR) and
+# image generation (Pillow). Pinned so OCR results can be reproduced.
+ocr = [
+    "docling==2.150.1",
+    "pillow==13.0.0",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]

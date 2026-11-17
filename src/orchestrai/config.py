@@ -12,7 +12,11 @@ TEST_CLOCK: datetime = datetime(2026, 1, 1, 0, 0, 0, tzinfo=UTC)
 SEED: int = 42
 
 # OCR
-OCR_CONFIDENCE_THRESHOLD: float = 0.80
+OCR_CONFIDENCE_THRESHOLD: float = 0.80  # simulated OCR readings (framework fixtures)
+# Docling mean confidence below this -> low_confidence (Baseline 1). Starting value from the
+# second intern's validator (0.60). Checked on the 20 development images only (D-80): their
+# confidence ranged 0.825-0.950 with no misread field, so they gave no reason to move it.
+DOCLING_CONFIDENCE_THRESHOLD: float = 0.60
 
 # Validation
 REQUIRED_FIELDS: tuple[str, ...] = ("licence_number", "name", "dob", "valid_till", "address")

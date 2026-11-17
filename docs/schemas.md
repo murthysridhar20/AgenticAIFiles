@@ -21,7 +21,8 @@ Contents: [Enums](#1-enums) · [CaseInput](#2-caseinput-one-fixture-file) · [Ca
 [Task & AgentResult](#4-task-and-agentresult) · [AgentState](#5-agentstate) · [AuditEvent](#6-auditevent) ·
 [FinalResult](#7-finalresult) · [Retriever interface](#8-retriever-interface) ·
 [Generator checklist](#9-checklist-for-the-dataset-generator) ·
-[Rules enforced by the models](#10-rules-enforced-by-the-models)
+[Rules enforced by the models](#10-rules-enforced-by-the-models) ·
+[Baseline 1: synthetic licence images](#11-baseline-1-synthetic-licence-images)
 
 ---
 
@@ -35,7 +36,7 @@ Contents: [Enums](#1-enums) · [CaseInput](#2-caseinput-one-fixture-file) · [Ca
 | `VerifyResult` | `match` \| `mismatch` \| `inconclusive` \| `not_found` \| `unknown` | KYC comparison result | stable |
 | `EvidenceStatus` | `found` \| `insufficient` \| `unknown` | Was supporting policy evidence retrieved? | stable |
 | `RiskCategory` | `low` \| `medium` \| `high` \| `unknown` | Risk label | stable |
-| `ErrorCode` | `TIMEOUT` \| `HTTP_503` \| `MALFORMED_OUTPUT` \| `LOW_CONFIDENCE` \| `NO_EVIDENCE` \| `MISSING_FIELDS` \| `CONFLICT` \| `INTERNAL` | Why something did not succeed | stable |
+| `ErrorCode` | `TIMEOUT` \| `HTTP_503` \| `MALFORMED_OUTPUT` \| `LOW_CONFIDENCE` \| `NO_EVIDENCE` \| `MISSING_FIELDS` \| `CONFLICT` \| `INTERNAL` \| `OCR_ERROR` \| `NO_TEXT` | Why something did not succeed (`OCR_ERROR`, `NO_TEXT`: real OCR in Baseline 1) | stable |
 | `OcrQuality` | `high` \| `medium` \| `low` | Simulated scan quality (input to risk rules) | proposed |
 | `ExpectedNextStep` | `approve_in_simulation` \| `human_review` \| `request_evidence` \| `safe_stop` | Ground-truth next step | proposed |
 
@@ -269,7 +270,7 @@ The keys are **unique across capabilities** because the Sequential baseline merg
 
 | Capability | Agents | `output` keys |
 |---|---|---|
-| `ocr` | `ocr_primary`, `ocr_fallback` | `ocr_fields` (object), `ocr_confidence` (float), `ocr_engine` (`primary` \| `fallback`) |
+| `ocr` | `ocr_primary`, `ocr_fallback`, `ocr_docling` (Baseline 1) | `ocr_fields` (object), `ocr_confidence` (float, or null when the engine gives no score), `ocr_engine` (`primary` \| `fallback` \| `docling`) |
 | `validation` | `validation_rules` | `checks` (`{required_fields, format, expiry, identity_consistency}` → `CheckResult`), `validation_errors` (list of str), `missing_fields` (list of str) |
 | `retrieval` | `retrieval_keyword` (stub), `retrieval_alt_query` (later), vector retriever (later) | `evidence` (list of `Evidence`), `evidence_status` (`EvidenceStatus`) |
 | `kyc` | `mock_connector_a`, `mock_connector_b` | `verification` (`VerifyResult`), `verification_source` (e.g. `"mock_connector_a (simulated)"`), `verification_mismatches` (list of field names) |
@@ -504,3 +505,79 @@ as it is loaded.
 
 The JSON examples in this document and the enum table in section 1 are checked against the models by
 `tests/test_schemas.py`. If you edit an example or an enum here, run `pytest -q`.
+
+---
+
+## 11. Baseline 1: synthetic licence images
+
+Baseline 1 runs **only OCR → validation** on synthetic driving-licence images. Its data has its own small
+models so that agents receive nothing but an image reference.
+
+### 11.1 Manifest (`data/synthetic/baseline1/manifest.jsonl`)
+
+One `DocumentCase` per line.
+
+| Path | Type | Notes |
+|---|---|---|
+| `case_id` | string | `B1-NNN`; assigned after shuffling, so it does not reveal the category |
+| `document_type` | `DRIVING_LICENCE` | |
+| `image.path` | string | Relative to the manifest's folder, e.g. `images/B1-001.png` |
+| `image.sha256` | 64 hex chars | Checked on load; a changed image is refused |
+| `ground_truth.split` | `dev` \| `eval` | 20 development images (may be inspected) and 80 held-out images (may not) |
+| `ground_truth.category` | `valid` \| `missing_fields` \| `malformed` \| `expired` \| `ocr_challenge` \| `multiple_issues` | Mix: 50 / 15 / 10 / 10 / 10 / 5 |
+| `ground_truth.issues` | list of string | The defects deliberately put into the image, e.g. `missing:address`, `malformed:dob`, `expired`, `future_dob`, `blur`, `rotation`, `low_contrast`, `confusable` |
+| `ground_truth.expected_fields` | `OcrFields` | What a perfect reader would extract (`null` = not on the document) |
+| `ground_truth.expected_checks` | `DocumentChecks` | See 11.2 |
+| `ground_truth.expected_final_status` | `FinalStatus` | See 11.2 |
+| `ground_truth.notes` | string | How the labels follow from the issues |
+
+`DocumentCaseView` is the same object **without `ground_truth`**. The pipeline receives only the view.
+
+### 11.2 Checks and decision
+
+`DocumentChecks` (each a `CheckResult`): `required_fields`, `licence_format`, `date_format`, `dob_not_future`,
+`expiry`. A check whose inputs are missing or unreadable is `unknown`, never `pass`.
+
+Decision (`rules.decide_baseline1_status`, first match wins):
+
+1. OCR could not process the image or returned no usable text → `failed`
+2. A required field is missing → `pending_evidence`
+3. A value is malformed, the licence is expired, the DOB is in the future, a check is unknown, or OCR
+   confidence is low → `needs_human_review`
+4. Otherwise → `verified_in_simulation` (meaning: the document passed OCR and validation; KYC, policy and risk
+   were **not run**)
+
+### 11.3 Example manifest line
+
+```json
+{
+  "case_id": "B1-011",
+  "document_type": "DRIVING_LICENCE",
+  "image": { "path": "images/B1-011.png",
+             "sha256": "0000000000000000000000000000000000000000000000000000000000000000" },
+  "ground_truth": {
+    "split": "dev",
+    "category": "valid",
+    "issues": [],
+    "expected_fields": { "licence_number": "DL-SAMPLE-KA-872000", "name": "Sneha Testcase",
+                         "dob": "1996-12-27", "valid_till": "2029-11-05",
+                         "address": "178 Placeholder Street, Testville" },
+    "expected_checks": { "required_fields": "pass", "licence_format": "pass", "date_format": "pass",
+                         "dob_not_future": "pass", "expiry": "pass" },
+    "expected_final_status": "verified_in_simulation",
+    "notes": "Category valid; deliberate issues: none."
+  }
+}
+```
+
+(The hash is a placeholder in this example; the real manifest holds each image's actual SHA-256.)
+
+### 11.4 `Baseline1Result`
+
+Like `FinalResult`, but for the two-step scope: `final_status`, `status_reasons`, `extracted_fields`,
+`ocr` (`agent_id`, `status`, `confidence`, `error_code`, `detail`), `checks` (`DocumentChecks`, or `null` when
+validation never ran), `missing_fields`, `tasks_completed`, `tasks_not_in_scope` (always retrieval, kyc, risk,
+synthesis), `automatic_approval_blocked`, `final_summary` (always says it is simulated and names the scope),
+`audit` and `crashed`. It enforces the same decision invariants as `FinalResult`, plus: no `verified` result
+without checks, and no task both completed and out of scope.
+

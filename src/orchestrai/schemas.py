@@ -84,6 +84,8 @@ class ErrorCode(StrEnum):
     MISSING_FIELDS = "MISSING_FIELDS"
     CONFLICT = "CONFLICT"
     INTERNAL = "INTERNAL"
+    OCR_ERROR = "OCR_ERROR"  # the OCR engine raised or could not open the image
+    NO_TEXT = "NO_TEXT"  # the OCR engine returned no usable text
 
 
 class OcrQuality(StrEnum):
@@ -375,11 +377,11 @@ class Evidence(StrictModel):
 
 
 class OcrOutput(StrictModel):
-    """Output of ocr_primary / ocr_fallback."""
+    """Output of ocr_primary / ocr_fallback / ocr_docling (confidence None: no score given)."""
 
     ocr_fields: OcrFields
-    ocr_confidence: Confidence
-    ocr_engine: Literal["primary", "fallback"]
+    ocr_confidence: Confidence | None
+    ocr_engine: Literal["primary", "fallback", "docling"]
 
 
 class ValidationOutput(StrictModel):
@@ -626,4 +628,118 @@ class FinalResult(StrictModel):
         _check_decision(self.final_status, self.status_reasons, self.automatic_approval_blocked)
         if self.crashed and self.final_status != FinalStatus.FAILED:
             raise ValueError("a crashed run must have final_status=failed")
+        return self
+
+
+# ------------------------------------------- Baseline 1: synthetic licence images
+# Baseline 1 runs only OCR -> validation on synthetic images (docs/schemas.md section 11).
+# Agents receive a DocumentCaseView (an image reference); labels live in DocumentGroundTruth.
+
+DatasetSplit = Literal["dev", "eval"]
+DocumentCategory = Literal[
+    "valid", "missing_fields", "malformed", "expired", "ocr_challenge", "multiple_issues"
+]
+
+
+class SyntheticImage(StrictModel):
+    """One synthetic licence image; ``path`` is relative to the manifest's folder."""
+
+    path: NonEmptyStr
+    sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+
+
+class DocumentChecks(StrictModel):
+    """The Baseline 1 validation checks."""
+
+    required_fields: CheckResult
+    licence_format: CheckResult
+    date_format: CheckResult
+    dob_not_future: CheckResult
+    expiry: CheckResult
+
+
+class DocumentValidationOutput(StrictModel):
+    """Output of validation_document (Baseline 1)."""
+
+    checks: DocumentChecks
+    validation_errors: list[str]
+    missing_fields: list[OcrFieldName]
+
+
+class DocumentGroundTruth(StrictModel):
+    """Labels for one synthetic image, set by construction. Never shown to agents."""
+
+    split: DatasetSplit
+    category: DocumentCategory
+    issues: list[str]
+    expected_fields: OcrFields
+    expected_checks: DocumentChecks
+    expected_final_status: FinalStatus
+    notes: str
+
+
+class _DocumentCaseBase(StrictModel):
+    """Fields shared by DocumentCase and DocumentCaseView."""
+
+    case_id: Annotated[str, Field(pattern=r"^B1-\d{3}$")]
+    document_type: Literal["DRIVING_LICENCE"]
+    image: SyntheticImage
+
+
+class DocumentCaseView(_DocumentCaseBase):
+    """What the Baseline 1 pipeline may see: the image reference, no labels."""
+
+
+class DocumentCase(_DocumentCaseBase):
+    """One manifest entry: the image reference plus its ground-truth labels.
+
+    Not a subclass of DocumentCaseView, so labels can never be passed where a view is expected.
+    """
+
+    ground_truth: DocumentGroundTruth
+
+    def to_view(self) -> DocumentCaseView:
+        """Return the DocumentCaseView: the same entry with ground_truth removed."""
+        return DocumentCaseView.model_validate(self.model_dump(exclude={"ground_truth"}))
+
+
+class DocumentOcrSummary(StrictModel):
+    """What the OCR step reported (all null if it never ran)."""
+
+    agent_id: str | None = None
+    status: ExecStatus | None = None
+    confidence: Confidence | None = None
+    error_code: ErrorCode | None = None
+    detail: str | None = None
+
+
+class Baseline1Result(StrictModel):
+    """Result of the Baseline 1 (OCR -> validation) pipeline on one synthetic image."""
+
+    request_id: NonEmptyStr
+    pipeline: PipelineName
+    scope: Literal["ocr_validation"] = "ocr_validation"
+    final_status: FinalStatus
+    status_reasons: list[str]
+    extracted_fields: dict[str, str]
+    ocr: DocumentOcrSummary
+    checks: DocumentChecks | None
+    missing_fields: list[str]
+    tasks_completed: list[Capability]
+    tasks_not_in_scope: list[Capability]
+    automatic_approval_blocked: bool
+    final_summary: SimulatedSummary
+    audit: AuditSummary
+    crashed: bool = False
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        _check_decision(self.final_status, self.status_reasons, self.automatic_approval_blocked)
+        if self.crashed and self.final_status != FinalStatus.FAILED:
+            raise ValueError("a crashed run must have final_status=failed")
+        if self.checks is None and self.final_status == FinalStatus.VERIFIED_IN_SIMULATION:
+            raise ValueError("a run without validation checks cannot be verified")
+        skipped_but_done = set(self.tasks_completed) & set(self.tasks_not_in_scope)
+        if skipped_but_done:
+            raise ValueError(f"tasks cannot be both completed and out of scope: {skipped_but_done}")
         return self
