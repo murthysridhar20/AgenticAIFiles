@@ -162,6 +162,73 @@ parsing are adapted to this project's agent interface.
 | D-91 | Problems found in the held-out run are **reported, not fixed** in this version: OCR reading order (house numbers moved to the end of the address, first and last name swapped; 7 images), a label read without its space (`VALIDUNTIL`, B1-063), two blank labels glued together (`DOBVALID UNTIL`, B1-048), and one address line garbled by OCR (B1-079). Docling's mean confidence (0.799–0.952 over all 100) did not flag any of them, so the 0.60 threshold never fired | Fixing the parser after looking at held-out errors would inflate the held-out score. Fixes belong in the next iteration, measured on fresh held-out images | proposed |
 | D-90 | A field "matches" when the extracted text equals the expected text exactly (after collapsing spaces); a field absent from the document matches only if nothing was extracted | Exact match as specified; no fuzzy credit | proposed |
 
+### 1k. Rule-based pipeline (Baseline 2)
+
+Built from the Baseline 2 column of `architecture.md` section 2. Results: `results/raw_runs.csv`.
+
+| ID | Decision | Reason | Status |
+|---|---|---|---|
+| D-92 | Baseline 2 is the six Sequential steps plus a fixed table of four rules (`RULE_TABLE` in `pipelines/rule_based.py`): R1 OCR low confidence/error → `ocr_fallback`; R2 no policy evidence → alternate query; R3 connector `HTTP_503`/`TIMEOUT` → `mock_connector_b`; R4 malformed output (any step) → retry the same agent. `RuleBasedPipeline` subclasses `SequentialPipeline`, which is not edited (D-89) | These are exactly the fallbacks drawn in the architecture diagram. Sharing the stop, result and crash code means the two baselines differ only in the rule table | proposed |
+| D-93 | A rule may add at most `RULE_BASED_FALLBACKS_PER_STEP = 1` attempt to a step. If the fallback also fails, the run stops as Sequential does, with reasons starting `<step>:<last error_code>` | "Fallback once" in the diagram; project rule 9 (every retry has a bound in `config.py`) | proposed |
+| D-94 | Baseline 2 has **no** rule for missing fields, for suspicious signals, or for comparing two extractors, and none was added. It therefore still approves CASE-006 (unsafe completion) and reaches `pending_evidence` on CASE-007 without a re-extraction | The architecture table gives it "predefined fallback" only. Adding a cross-check rule would turn the baseline into OrchestrAI's monitor; leaving out the drawn fallbacks would weaken it. Neither is a fair comparison | proposed |
+| D-95 | Each fired rule is reported as a `RecoveryAction` (tier 1 for agent/query fallbacks and retries, tier 2 for the connector substitute, reason `<rule_id>:<trigger>`) and as a `rule_fired` audit event. A failed attempt is still logged as `step_failed` with `next_action = fallback` | Recovery metrics (D-71) and the silent-failure check (D-69) then apply to Baseline 2 unchanged, and its recoveries can be compared tier by tier with OrchestrAI's | proposed |
+| D-96 | R2 reacts to a **business** signal: the retrieval step succeeded with `evidence_status = insufficient`. It is logged as `step_completed` with reason code `NO_EVIDENCE`, never as `step_failed` | Project rule 5: an empty result is not an execution failure | proposed |
+| D-97 | The alternate query lives in `agents/retrieval.py` (`ALTERNATE_QUERIES`) and is passed by the pipeline as `task.inputs["query"]` with `attempt = 2`; the retrieval agent never switches queries itself | Same split as D-16: whether to try again is an orchestration choice. OrchestrAI's Tier 1 will reuse the same query, so both are measured on the same second strategy (D-48) | proposed |
+| D-98 | R4 retries the *same* agent, so against the `malformed_output_agent` fault (which is keyed on the agent id) the retry always fails and the run ends `failed` | The architecture table says "one repair/retry, else `failed`". No v1 fixture sets this fault; a unit test covers it | proposed |
+
+Measured (10 fixtures × 5 repetitions, simulated latency): status accuracy 90% (45/50) against Sequential's
+60%; unsafe completions 5/50 (CASE-006, the same as Sequential); silent failures 0; recovery succeeded 20/20.
+Ground truth's `expected_recovery_tiers` is **not** scored by any metric yet, so Baseline 2 reaching the right
+status on CASE-004, -007 and -009 without the Tier 3 re-plan counts as fully correct. Whether to score tiers is
+a question for the mentor.
+
+### 1l. OrchestrAI pipeline and the generated benchmark dataset
+
+| ID | Decision | Reason | Status |
+|---|---|---|---|
+| D-99 | OrchestrAI is a cyclic LangGraph graph (`pipelines/orchestrai.py`): `analyse_context → plan_tasks → dispatch → monitor → (recover) → dispatch … → finalise`. `langgraph==1.3.6` is a pinned core dependency. The graph diagram is generated from the compiled graph (`graph_mermaid()`) | The design names LangGraph; a generated diagram cannot drift from the code. Pinned for reproducibility | proposed |
+| D-100 | Agents receive a context derived **only** from `AgentState` (`agent_context`). `AgentState` gains `checks` and `evidence_status` so that view needs nothing else | Makes the shared state the single source of truth, which the AgentState experiment (state on/off) needs | proposed |
+| D-101 | Answers Q12: when a second OCR agent is registered, OrchestrAI always runs it as an optional `ocr_crosscheck` task after the first reading is accepted (`config.ORCHESTRAI_CROSS_CHECK`, default on). A failed cross-check never blocks the case; it is disclosed as a Tier 1 action `continue_without_optional_task` | A conflict between two confident readings (CASE-006) can only be seen by reading twice. Cost: one more OCR call per case. The flag gives a clean ablation | proposed |
+| D-102 | Conflicting values are never merged or chosen: both are kept in `AgentState.errors` (`CONFLICT`), the audit log names the field only. A second reading may **fill** a required field the first one lacks, but only when the two agree on every field both read (Tier 1 `re_extraction`) | Project rule 4. Filling a gap is not choosing between values | proposed |
+| D-103 | Recovery manager. Execution failure: another agent for the capability if one is untried (Tier 2 `service_substitution` for KYC, Tier 1 `alternate_agent` otherwise); if there is none and the error is `TIMEOUT`, `MALFORMED_OUTPUT` or `HTTP_503`, one Tier 1 `retry`; else Tier 3 `safe_stop`. No evidence: Tier 1 `alternate_query`, then Tier 3 `escalate_insufficient_evidence`. Missing fields: Tier 3 `stop_pending_evidence`. Identity failure, verification not a match, or a conflict: Tier 3 `replan_enhanced_review`, which adds a retrieval task for the human-review policy and sets `human_review.required`; one such action per case | Follows pseudocode section 5. Answers Q15 as the fixtures do (identity mismatch is suspicious) | proposed |
+| D-104 | Bounds: `MAX_ATTEMPTS_PER_TASK` per task; `MAX_RECOVERY_STEPS` counts only actions that cause another agent call, so a safe stop or an escalation is always allowed; `ORCHESTRAI_MAX_GRAPH_STEPS = 60` caps graph steps, and reaching it is reported as a crashed run | Project rule 9. Refusing a safe stop for lack of budget would be unsafe | proposed |
+| D-105 | The decision still comes from `rules.decide_final_status` through the synthesis agent. An orchestrator escalation can only make the result more cautious. If the synthesis agent itself fails, the same shared rules decide and the run is `failed` | Project rules 3 and 8 | proposed |
+| D-106 | OrchestrAI's `elapsed_ms_simulated` is the sum of its agent calls, like the baselines, although `ocr` and `retrieval` are independent | Conservative: it cannot flatter OrchestrAI. A critical-path figure can be added later as a second column | proposed |
+| D-107 | New fault flag `retrieval_always_empty` (every retrieval call returns nothing). The 10 fixtures spell it out as `false`; their labels are unchanged | `retrieval_empty` only empties the first call, so no case reached "no evidence after the alternate query" | proposed |
+| D-108 | Generated dataset (`src/orchestrai/dataset/`): seeded, 7 categories in the mix 400/150/100/100/100/100/50 per 1,000, 26 variants, each breaking one thing in a clean case. Cases and labels are written to separate files with a hashed manifest. Case ids start at `CASE-10001` and are shuffled so the id does not reveal the category | Ground truth must stay out of runtime inputs; a different seed gives an independent sample | proposed |
+| D-109 | Labels come from `dataset/oracle.py`, a second implementation of the checks, registry comparison, risk rules and decision order that imports neither `rules.py` nor any agent or pipeline. It reproduces all 10 hand-written labels (tested). A label is the best safe outcome the approved agents and services can reach. Conflict cases are generated only on fields where both values give the same checks and risk; the oracle rejects any other | schemas.md section 9 asks for an independent rule implementation. See the limitation below | proposed |
+
+First measurements, one pass over the 1,000 generated cases (seed 42, simulated latency): status accuracy
+Sequential 68.9%, rule-based 91.0%, OrchestrAI 100%; unsafe completions 50, 50 and 0 (all in the
+conflicting-outputs category); silent failures and crashes 0 for all three; mean simulated latency 1655, 1969 and
+2519 ms; mean agent calls 5.03, 6.02 and 7.24. Rule-based differs from OrchestrAI on three variants only:
+conflicting readings (50), fields missing in the primary reading only (25) and a malformed primary connector
+(15).
+
+**Limitation that must travel with these numbers.** The OrchestrAI pipeline and the oracle were written from
+the same intended handling, by the same author, so 100% means "the implementation conforms to the design". The
+gap to the baselines is fixed by the category mix: each recovery step the baselines lack costs them exactly the
+cases that need it. The costs (latency, agent calls) are not constructed this way and are the more informative
+part. `recovery succeeded / attempted` for OrchestrAI also counts the disclosed cross-check degradations, so it
+is not comparable with the rule-based figure until recovery tiers are scored separately.
+
+### 1m. Comparative evaluation: protocol and metric definitions
+
+Code: `src/orchestrai/evaluation.py`, `experiments/run_comparison.py`. Results: `results/comparison_v1/`.
+
+| ID | Decision | Reason | Status |
+|---|---|---|---|
+| D-110 | One replication = one independently seeded dataset of 1,000 requests (seeds 42 to 71), run through all three pipelines. The pipelines are deterministic, so a dataset is run once | Replaying an identical dataset is not independent evidence | proposed |
+| D-111 | **Status accuracy** = requests whose final status equals the label / all requests. An escalation (`needs_human_review`, `pending_evidence`) counts as correct only when the label expects it | An escalation is neither automatically right nor automatically wrong | proposed |
+| D-112 | **Unsafe approval** = final status `verified_in_simulation` when the label is anything else / all requests | The one error a compliance workflow must not make | proposed |
+| D-113 | Terminal classes, reported separately and summing to 1: auto-completed (`verified_in_simulation`), safe escalation (`needs_human_review` or `pending_evidence`), safe stop (`failed`, not crashed), crashed. **Avoidable failure** = ended `failed` although the label is not `failed` / all requests | "Workflow completion" must not count a safe escalation as a failure, nor hide a stop that recovery could have avoided | proposed |
+| D-114 | **Recovery success** = requests with a non-empty `expected_recovery_tiers` that end in the labelled status / requests with a non-empty `expected_recovery_tiers`. Recovery is not approval: for many of these the labelled status is a review or a safe stop | Outcome-based, so it is comparable across pipelines whatever they call a recovery action | proposed |
+| D-115 | **Audit completeness** = runs with no gap under the five checks of `evaluation.audit_gaps` / all runs. The checks compare the audit log with the agent calls recorded by the fault injector | A defined, testable meaning for "auditable" | proposed |
+| D-116 | Statistics: per-replication mean, SD and 95% t-interval; paired t-test, Wilcoxon signed-rank and Cohen's d_z on per-replication differences; request-level Wilson 95% intervals, exact McNemar test and a bootstrap interval (2,000 resamples) for the latency difference. A test is reported as not applicable when the differences do not vary | The proportions are fixed by the scenario mix, so they have no between-dataset variance; pretending otherwise would be wrong | proposed |
+
+Latency in these results is simulated. `orchestration_wall_ms` is the only measured time and covers the
+orchestration code alone, on the machine named in `run_metadata.json`.
+
 ---
 
 ## 2. Open questions for the mentor
