@@ -1,0 +1,55 @@
+{
+  "dataset_id": "orchestrai-benchmark-v1.0-seed42-n1000",
+  "generator_version": "1.0",
+  "seed": 42,
+  "size": 1000,
+  "test_clock": "2026-01-01T00:00:00+00:00",
+  "synthetic": true,
+  "categories": {
+    "normal": 400,
+    "service_failure": 100,
+    "missing_fields": 100,
+    "ocr_issue": 150,
+    "conflicting_outputs": 50,
+    "retrieval_issue": 100,
+    "identity_mismatch": 100
+  },
+  "variants": {
+    "conflicting_outputs/conflict_address": 15,
+    "conflicting_outputs/conflict_licence_number": 15,
+    "conflicting_outputs/conflict_valid_till": 20,
+    "identity_mismatch/declared_dob_differs": 15,
+    "identity_mismatch/declared_name_differs": 30,
+    "identity_mismatch/forced_mismatch": 10,
+    "identity_mismatch/registry_inactive": 10,
+    "identity_mismatch/registry_mismatch": 25,
+    "identity_mismatch/registry_not_found": 10,
+    "missing_fields/missing_in_both_engines": 50,
+    "missing_fields/missing_in_primary_only": 25,
+    "missing_fields/missing_no_second_engine": 25,
+    "normal/clean": 340,
+    "normal/no_second_engine": 60,
+    "ocr_issue/both_low_confidence": 25,
+    "ocr_issue/primary_fail_flag": 20,
+    "ocr_issue/primary_low_confidence": 60,
+    "ocr_issue/primary_low_no_fallback": 19,
+    "ocr_issue/primary_timeout": 26,
+    "retrieval_issue/first_query_empty": 60,
+    "retrieval_issue/no_evidence_any_query": 30,
+    "retrieval_issue/retriever_malformed": 10,
+    "service_failure/both_connectors_503": 20,
+    "service_failure/internal_agent_malformed": 10,
+    "service_failure/primary_connector_503": 55,
+    "service_failure/primary_connector_malformed": 15
+  },
+  "expected_final_status": {
+    "failed": 84,
+    "needs_human_review": 180,
+    "pending_evidence": 75,
+    "verified_in_simulation": 661
+  },
+  "sha256": {
+    "cases.jsonl": "a165e4ea9deaa6832fcf4dbd3e0c4508dbbe001c9aa734d4d661f1072dd3f1e7",
+    "ground_truth.jsonl": "26dbb2cc27d15bccb0db2c5e90e639187823da75eb759cfb04985c3fdcc97963"
+  }
+}
