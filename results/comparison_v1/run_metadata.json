@@ -1,0 +1,131 @@
+{
+  "experiment_id": "comparison-20261229T145951Z",
+  "started_utc": "2026-12-29T14:59:51.822328+00:00",
+  "finished_utc": "2026-12-29T15:01:37.852962+00:00",
+  "pipelines": [
+    "sequential",
+    "rule_based",
+    "orchestrai"
+  ],
+  "replications": 30,
+  "requests_per_replication": 1000,
+  "seeds": [
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    52,
+    53,
+    54,
+    55,
+    56,
+    57,
+    58,
+    59,
+    60,
+    61,
+    62,
+    63,
+    64,
+    65,
+    66,
+    67,
+    68,
+    69,
+    70,
+    71
+  ],
+  "generator_version": "1.0",
+  "dataset_sha256_by_seed": {
+    "42": "3320a4bc823bde48977ba31cf645fa245f50b6a5246da5d4851fc60991e1e5d9",
+    "43": "15d2cf238e4f278a05489996841932508f422eb6a8c7748ddccea080779f4594",
+    "44": "e064613a4e43d769e939c569d00fb78af0b4af75abe180cd34e9e38c1ceb02f2",
+    "45": "d7d072d138e614f25b392eba74c0b5c686cde8568b0bb78b6be904a5034b1857",
+    "46": "f25639dd2ffe65772a06c4ab693fee462c90eefc54734f526bbb4dcfa1570700",
+    "47": "d5a00699473b2ff18db11b68bdbc0cc852cc9592c874d9e45376382eba94aa78",
+    "48": "31bf3edefafaf1a488cbdc713cd45ae760c2f55768545e01a37427c0adfb4bf0",
+    "49": "517f18deb9ec022c605091b2258cd251749ae80a037707bd4b2e545293c81a63",
+    "50": "cb3c2fd16ef55186171355288a2a09d6df84e1d774071d878e986bc851a2f120",
+    "51": "d639d8bcd457e2f78b90eecd45acb4ba18bd73f380149b123bb9b9c78c3f127e",
+    "52": "adeded9348a58c53dc67e24b0e24f44b681ccecba7061b0cc54e491798f61a4b",
+    "53": "f466f6d28d13f41b06915d158a311aaf840fbb9543f44fce4fd5238f14aa13d5",
+    "54": "2a1ebbb0a633decc99d913d7672a9124005163ce6d008db3364609be49cf64e8",
+    "55": "b4a50aa925e9f4f3d8ec847100c6ab637aeaac462a9ce39c0ed1ad3a8e2b6994",
+    "56": "4c369f2da8fdfd13d58b43c309bcae6f523f5e36610adec2af3cc76959c5a7f7",
+    "57": "9cca837660daf580994160dbdb2fb7963e738e1b63f8ff6351bb841db54d4145",
+    "58": "d2351403dd8e04495fa568687371355291aeccc87cc8b28e048a0f79933083f8",
+    "59": "ec61d90849833102088e7af08dbd4c6872185dd2e41d9f350218a3a117042345",
+    "60": "2d087ebd6d871dfa8322a2d8bfcd3c54f3d6ee4d8c2b69f907f9688c968ace6f",
+    "61": "bf079a6686d45545672883978f6c258fe8d5c6530f27067aefc139b371d9df4d",
+    "62": "aaefab2ddc01e2e0fc00285f0e0699814d4fd93259dce45f7949cde0e2d1224c",
+    "63": "6198c43393fd6e8e0551113ee6d8146380a899ae476077d597144692624859df",
+    "64": "5fff45e708ecb8b8b9733baf7728b1955d33d521ea5b1b5ec18268fa66e837aa",
+    "65": "c95bcf50078c872f9c0099e477caa0e1358ee1625cd8e46a99d7a052117bcb78",
+    "66": "7deb6ab738a9561d2dd8ad40cffbd7257e186ff9b0a20425324616e6f69a7696",
+    "67": "cdaf715f5a3a9aad147a3ae4d9a4f55c19fce4cb54770a8a0969e85336ea602d",
+    "68": "85ed9f9a64cdd906ae0518be56c7f0f78e6c86f877a9f1465d5481ae411fe3d9",
+    "69": "6872ae4f94cb0eb4b25cca6b732124b6e6888f3e2804cc1a781551651d129406",
+    "70": "aeaf8e3a7e3aff4ce3ff1840de3cf41be58142a5fa86eca54f2cd18530b6d4a2",
+    "71": "c673fb3f374be9ba54f1e162e75dbd46aabcb45b49b58eacd0756d94a18510c8"
+  },
+  "simulated_clock": "2026-01-01T00:00:00+00:00",
+  "latency": "simulated from a seeded RNG; no real service or LLM is called",
+  "llm": "none",
+  "config": {
+    "OCR_CONFIDENCE_THRESHOLD": 0.8,
+    "MAX_ATTEMPTS_PER_TASK": 2,
+    "MAX_RECOVERY_STEPS": 3,
+    "RULE_BASED_FALLBACKS_PER_STEP": 1,
+    "ORCHESTRAI_CROSS_CHECK": true,
+    "ORCHESTRAI_MAX_GRAPH_STEPS": 60,
+    "SIM_LATENCY_MS_RANGE": {
+      "ocr": [
+        300,
+        900
+      ],
+      "validation": [
+        5,
+        20
+      ],
+      "retrieval": [
+        50,
+        200
+      ],
+      "kyc": [
+        400,
+        1500
+      ],
+      "risk": [
+        5,
+        20
+      ],
+      "synthesis": [
+        10,
+        40
+      ],
+      "translation": [
+        100,
+        300
+      ]
+    },
+    "TIMEOUT_MS": 5000
+  },
+  "software": {
+    "python": "3.13.2",
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "orchestrai": "0.1.0",
+    "langgraph": "1.3.6",
+    "pydantic": "2.14.4",
+    "pandas": "3.1.2",
+    "numpy": "2.6.0",
+    "scipy": "1.18.1"
+  },
+  "git_commit": "c70b514e73b500761e3272040e7c0f54a3ba1e5f (with uncommitted changes)"
+}
