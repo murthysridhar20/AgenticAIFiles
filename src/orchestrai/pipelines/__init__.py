@@ -1,11 +1,15 @@
 """Orchestration pipelines compared in the benchmark."""
 
 from orchestrai.pipelines.base import Pipeline
+from orchestrai.pipelines.orchestrai import OrchestrAIPipeline
+from orchestrai.pipelines.rule_based import RuleBasedPipeline
 from orchestrai.pipelines.sequential import SequentialPipeline
 
-# Pipelines that exist so far; rule_based and orchestrai are added in later phases.
+# The three orchestration approaches, behind the same ``run(case_view) -> FinalResult``.
 PIPELINES: dict[str, type[Pipeline]] = {
     "sequential": SequentialPipeline,
+    "rule_based": RuleBasedPipeline,
+    "orchestrai": OrchestrAIPipeline,
 }
 
 

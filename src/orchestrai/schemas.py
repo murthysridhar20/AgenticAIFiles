@@ -265,6 +265,7 @@ class Faults(StrictModel):
     verification_service_status: Literal[200, 503] = 200
     substitute_service_status: Literal[200, 503] = 200
     retrieval_empty: bool = False
+    retrieval_always_empty: bool = False
     force_mismatch: bool = False
 
 
@@ -541,7 +542,9 @@ class AgentState(StrictModel):
     confidence: dict[str, Confidence] = Field(default_factory=dict)
     validation_errors: list[str] = Field(default_factory=list)
     missing_fields: list[str] = Field(default_factory=list)
+    checks: ValidationChecks | None = None  # None until validation has run
     evidence: list[Evidence] = Field(default_factory=list)
+    evidence_status: EvidenceStatus = EvidenceStatus.UNKNOWN
     verification: VerificationState = Field(default_factory=VerificationState)
     risk: RiskState = Field(default_factory=RiskState)
     errors: list[StateError] = Field(default_factory=list)

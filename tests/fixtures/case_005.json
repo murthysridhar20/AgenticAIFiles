@@ -28,6 +28,7 @@
     "verification_service_status": 200,
     "substitute_service_status": 200,
     "retrieval_empty": true,
+    "retrieval_always_empty": false,
     "force_mismatch": false
   },
   "ground_truth": {

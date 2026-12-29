@@ -258,7 +258,7 @@ def test_pipeline_follows_protocol_and_registry_lookup() -> None:
     assert isinstance(pipeline, Pipeline)
     assert pipeline.name == "sequential"
     with pytest.raises(ValueError, match="unknown pipeline"):
-        get_pipeline("orchestrai")
+        get_pipeline("no_such_pipeline")
 
 
 def test_run_idx_changes_only_simulated_latency() -> None:

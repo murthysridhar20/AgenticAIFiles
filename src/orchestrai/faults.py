@@ -113,11 +113,12 @@ class FaultInjector:
         if aid == "mock_connector_b" and f.substitute_service_status == 503:
             return self._result(ExecStatus.ERROR, ErrorCode.HTTP_503,
                                 "injected: substitute service unavailable", latency)
-        if self.capability == Capability.RETRIEVAL and f.retrieval_empty and attempt == 1:
+        if self.capability == Capability.RETRIEVAL and (
+                f.retrieval_always_empty or (f.retrieval_empty and attempt == 1)):
             empty = RetrievalOutput(evidence=[], evidence_status=EvidenceStatus.INSUFFICIENT)
             return AgentResult(agent_id=aid, capability=self.capability, status=ExecStatus.SUCCESS,
                                output=empty.model_dump(mode="json"),
-                               detail="injected: first retrieval attempt returns nothing",
+                               detail="injected: retrieval returns nothing",
                                simulated_latency_ms=latency)
         return None
 

@@ -21,6 +21,13 @@ DEFAULT_QUERIES: dict[str, str] = {
     "DRIVING_LICENCE": "driving licence required fields expiry",
 }
 
+# Second strategy per document type, tried when the default query finds nothing. A pipeline
+# passes it as ``task.inputs["query"]``; this agent never switches queries on its own, because
+# deciding to try again is an orchestration choice (the same split as D-16 for OCR).
+ALTERNATE_QUERIES: dict[str, str] = {
+    "DRIVING_LICENCE": "licence number name date of birth valid till address",
+}
+
 
 class RetrievalAgent:
     """Fetches supporting policy passages for the case."""

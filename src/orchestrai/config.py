@@ -30,6 +30,15 @@ HIGH_RISK_JURISDICTIONS: tuple[str, ...] = ("IN-XX",)
 # Bounds on retries and recovery
 MAX_ATTEMPTS_PER_TASK: int = 2
 MAX_RECOVERY_STEPS: int = 3
+# Baseline 2 only: extra attempts a fixed rule may add to one step ("fallback once").
+# Must stay below MAX_ATTEMPTS_PER_TASK, which caps Task.max_attempts.
+RULE_BASED_FALLBACKS_PER_STEP: int = 1
+# OrchestrAI only. Cross-check: run a second OCR engine (when one is registered) to detect
+# conflicting readings; it costs one extra OCR call per case and can be switched off for ablation.
+ORCHESTRAI_CROSS_CHECK: bool = True
+# Hard cap on LangGraph node executions per case. A normal run needs about 20; reaching the cap
+# raises, and the run is reported as crashed rather than looping.
+ORCHESTRAI_MAX_GRAPH_STEPS: int = 60
 
 # Simulated latency (D-38). Illustrative placeholders, not measurements: a call never sleeps,
 # it is only assigned a number drawn from a seeded RNG within this range (inclusive, ms).

@@ -125,6 +125,7 @@ does.
 | `verification_service_status` | int | `200` | `503` → `mock_connector_a` returns `error`, `HTTP_503` |
 | `substitute_service_status` | int | `200` | `503` → `mock_connector_b` returns `error`, `HTTP_503` |
 | `retrieval_empty` | bool | `false` | The **first** retrieval call returns no passages (`evidence_status = insufficient`) |
+| `retrieval_always_empty` | bool | `false` | **Every** retrieval call returns no passages, so an alternate query cannot help |
 | `force_mismatch` | bool | `false` | KYC returns `mismatch` (business result, still `status = success`) |
 
 Valid `agent_id`s for `malformed_output_agent`: `ocr_primary`, `ocr_fallback`, `validation_rules`,
@@ -308,7 +309,9 @@ The central, versioned state that OrchestrAI uses. The Sequential baseline does 
 | `confidence` | `{source: float}` | e.g. `{"ocr_primary": 0.31, "ocr_fallback": 0.91}` |
 | `validation_errors` | list of str | |
 | `missing_fields` | list of str | |
+| `checks` | `ValidationChecks` \| null | `null` until validation has run |
 | `evidence` | list of `Evidence` | |
+| `evidence_status` | `EvidenceStatus` | starts at `unknown` |
 | `verification` | `{status, source, mismatches}` | `status` starts at `not_started` (state-only value), then a `VerifyResult` |
 | `risk` | `{category: RiskCategory, reasons: [str]}` | starts at `unknown` |
 | `errors` | list of `{task_id, agent_id, error_code, detail}` | `detail` is an object; for `CONFLICT` it keeps **every** value seen, e.g. `{"ocr_primary": "2030-06-11", "ocr_fallback": "2028-06-11"}` |
@@ -332,7 +335,9 @@ Initial value:
   "confidence": {},
   "validation_errors": [],
   "missing_fields": [],
+  "checks": null,
   "evidence": [],
+  "evidence_status": "unknown",
   "verification": { "status": "not_started", "source": null, "mismatches": [] },
   "risk": { "category": "unknown", "reasons": [] },
   "errors": [],

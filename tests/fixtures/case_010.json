@@ -37,6 +37,7 @@
     "verification_service_status": 503,
     "substitute_service_status": 503,
     "retrieval_empty": false,
+    "retrieval_always_empty": false,
     "force_mismatch": false
   },
   "ground_truth": {
